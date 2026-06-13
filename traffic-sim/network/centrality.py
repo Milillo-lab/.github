@@ -122,11 +122,17 @@ def write_csv(ranked: list[EdgeRank], path: str | Path, *, name_attr: str = "nam
 # ── IO layer (OSMnx / GeoPandas; import-guarded) ────────────────────────────
 
 
-def load_graph(cfg: TownConfig, *, network_type: str = "drive"):
-    """Build (or load) the road graph for a town.
+def load_graph(
+    cfg: TownConfig,
+    *,
+    network_type: str = "drive",
+    cache: str | Path | None = None,
+):
+    """Build (or load) the OSM road graph for a town via OSMnx.
 
-    Prefers a previously saved GraphML next to the cleaned net; otherwise
-    downloads from OSM via OSMnx using the config bbox. Raises a clear error if
+    If ``cache`` is given and exists, the graph is loaded from that GraphML file
+    (fast, reproducible, offline); otherwise it is downloaded from OSM using the
+    config bbox and saved to ``cache`` for next time. Raises a clear error if
     OSMnx is not installed.
     """
     try:
@@ -137,30 +143,85 @@ def load_graph(cfg: TownConfig, *, network_type: str = "drive"):
             "Install the geo extra:  pip install -e '.[geo]'"
         ) from exc
 
+    if cache is not None and Path(cache).exists():
+        return ox.load_graphml(str(cache))
+
     b = cfg.bbox
-    # OSMnx >=1.9 takes bbox as (left, bottom, right, top) = (min_lon, min_lat, max_lon, max_lat)
-    return ox.graph_from_bbox(
+    # OSMnx >=1.9/2.x takes bbox as (left, bottom, right, top) =
+    # (min_lon, min_lat, max_lon, max_lat).
+    graph = ox.graph_from_bbox(
         bbox=(b.min_lon, b.min_lat, b.max_lon, b.max_lat),
         network_type=network_type,
     )
+    if cache is not None:
+        Path(cache).parent.mkdir(parents=True, exist_ok=True)
+        ox.save_graphml(graph, str(cache))
+    return graph
 
 
-def export_geojson(ranked: list[EdgeRank], path: str | Path) -> Path:
-    """Export the ranking as GeoJSON LineStrings if geometry is present.
+def load_graph_from_sumo_net(net_xml: str | Path) -> nx.DiGraph:
+    """Build a NetworkX graph from a cleaned SUMO ``.net.xml`` via sumolib.
 
-    Edges carrying a Shapely ``geometry`` attribute (OSMnx graphs do) are
-    written as features with their centrality + rank for direct map styling.
-    Edges without geometry are skipped (the CSV remains the complete record).
+    Lets the criticality first-cut run on the *cleaned* network (post-netedit),
+    not just raw OSM — so the ranking reflects the corrected one-ways and turn
+    bans. Edge ``length`` and ``name`` are carried for weighting and labelling.
     """
+    try:
+        import sumolib  # type: ignore
+    except ImportError as exc:  # pragma: no cover - depends on SUMO install
+        raise RuntimeError(
+            "sumolib is required to read a SUMO net. It ships with SUMO; ensure "
+            "$SUMO_HOME/tools is on PYTHONPATH."
+        ) from exc
+
+    net = sumolib.net.readNet(str(net_xml))
+    g = nx.DiGraph()
+    for edge in net.getEdges():
+        u = edge.getFromNode().getID()
+        v = edge.getToNode().getID()
+        g.add_edge(
+            u,
+            v,
+            id=edge.getID(),
+            length=edge.getLength(),
+            name=edge.getName() if hasattr(edge, "getName") else "",
+            highway=edge.getType(),
+        )
+    return g
+
+
+def export_geojson(
+    ranked: list[EdgeRank], path: str | Path, *, graph: nx.Graph | None = None
+) -> Path:
+    """Export the ranking as GeoJSON LineStrings.
+
+    Each edge becomes a feature with its centrality + rank for direct map
+    styling. Geometry is taken from the edge's Shapely ``geometry`` attribute
+    when present (curved OSMnx edges); otherwise, if ``graph`` is supplied, a
+    straight segment is built from the endpoints' ``x``/``y`` node coordinates so
+    *every* edge is mapped, not just the curved ones.
+    """
+    node_xy: dict = {}
+    if graph is not None:
+        node_xy = {
+            n: (d["x"], d["y"])
+            for n, d in graph.nodes(data=True)
+            if "x" in d and "y" in d
+        }
+
     features = []
     for e in ranked:
+        coords = None
         geom = e.attrs.get("geometry")
-        if geom is None:
-            continue
-        try:
-            coords = list(geom.coords)
-        except Exception:  # noqa: BLE001 - geometry may be a MultiLineString etc.
-            continue
+        if geom is not None:
+            try:
+                coords = list(geom.coords)
+            except Exception:  # noqa: BLE001 - geometry may be a MultiLineString etc.
+                coords = None
+        if coords is None and e.u in node_xy and e.v in node_xy:
+            coords = [node_xy[e.u], node_xy[e.v]]
+        if coords is None:
+            continue  # no geometry available; CSV remains the complete record
         features.append(
             {
                 "type": "Feature",
@@ -197,18 +258,31 @@ def main(argv: list[str] | None = None) -> int:
         default="length",
         help="edge weight attribute for shortest paths (or 'none' for hop count)",
     )
+    parser.add_argument(
+        "--net",
+        default=None,
+        help="run on a cleaned SUMO .net.xml (via sumolib) instead of downloading OSM",
+    )
+    parser.add_argument(
+        "--cache",
+        default=None,
+        help="GraphML cache path for the OSM graph (load if present, else save)",
+    )
     args = parser.parse_args(argv)
 
     cfg = load_config(args.config)
     weight = None if args.weight.lower() == "none" else args.weight
 
-    graph = load_graph(cfg)
+    if args.net:
+        graph = load_graph_from_sumo_net(args.net)
+    else:
+        graph = load_graph(cfg, cache=args.cache)
     centrality = edge_betweenness_criticality(graph, weight=weight)
     ranked = rank_edges(graph, centrality)
 
     out_dir = resolve(args.out)
     csv_path = write_csv(ranked, out_dir / "centrality_ranking.csv")
-    geojson_path = export_geojson(ranked, out_dir / "centrality.geojson")
+    geojson_path = export_geojson(ranked, out_dir / "centrality.geojson", graph=graph)
 
     run_id = log_run(
         RunRecord(

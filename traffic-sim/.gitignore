@@ -26,6 +26,10 @@ runs/**
 *.tripinfo.xml
 *.netecheck.log
 
+# OSMnx GraphML caches + HTTP response cache (derived, re-downloadable)
+*.graphml
+cache/
+
 # OS / editor
 .DS_Store
 .idea/

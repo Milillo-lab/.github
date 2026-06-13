@@ -24,6 +24,7 @@ geo = [
     "geopandas>=0.14",
     "shapely>=2.0",
     "pandas>=2.0",
+    "matplotlib>=3.7",
 ]
 # Planner dashboard.
 dashboard = [
