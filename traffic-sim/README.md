@@ -107,14 +107,35 @@ python -m network.centrality --config config/casamassima.yaml --out runs/phase0/
 ```
 
 This produces a per-edge centrality ranking (GeoJSON + CSV) you can drop onto a
-map. See [`network/centrality.py`](network/centrality.py).
+map. See [`network/centrality.py`](network/centrality.py). Render it as an
+interactive map with `python -m dashboard.map_export ... --value centrality`.
+
+### Run a real SUMO microsimulation → maps (worked example)
+
+With SUMO installed (`$SUMO_HOME` set), one command runs the whole pipeline —
+build/import the net, generate demand, simulate headless, and render real
+level-of-service and traffic-diversion maps:
+
+```bash
+python scripts/run_sumo_demo.py --config config/casamassima.yaml \
+    --net network/nets/casamassima.v1.net.xml --out runs/local_demo \
+    --close <edge_id> <edge_id>          # optional closure scenario → diversion
+```
+
+It uses *random* demand (sanity-only, not calibrated), but the maps are genuine
+microsimulation output rendered by the same `dashboard` code the calibrated
+pipeline uses. See [`scripts/run_sumo_demo.py`](scripts/run_sumo_demo.py).
 
 ### Run the tests
 
 ```bash
-pip install pytest networkx pyyaml
-pytest -q
+pip install pytest networkx pyyaml reportlab
+pytest -q          # 68 tests, no SUMO required
 ```
+
+CI runs the suite on Python 3.10–3.12 via GitHub Actions
+([`.github/workflows/tests.yml`](.github/workflows/tests.yml); active once the
+project is at a repo root).
 
 ---
 

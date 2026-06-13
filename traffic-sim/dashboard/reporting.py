@@ -117,13 +117,23 @@ def build_kpi_payload(
     }
 
 
-def export_pdf(payload: dict[str, Any], path: str | Path) -> Path:
-    """Render a council-ready one-page PDF KPI sheet from a payload (reportlab)."""
+def export_pdf(
+    payload: dict[str, Any],
+    path: str | Path,
+    *,
+    map_images: dict[str, str | Path] | None = None,
+) -> Path:
+    """Render a council-ready PDF KPI sheet from a payload (reportlab).
+
+    ``map_images`` optionally embeds rendered map PNGs by caption, e.g.
+    ``{"Before (LOS)": "los_before.png", "After (LOS)": "los_after.png",
+    "Diversion": "diversion.png"}``. Missing files are skipped gracefully.
+    """
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import getSampleStyleSheet
     from reportlab.lib.units import cm
-    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
+    from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer
 
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -166,6 +176,23 @@ def export_pdf(payload: dict[str, Any], path: str | Path) -> Path:
             [["Edge", "Δ veh/h"]] + [[e, _fmt(v)] for e, v in payload["top_losers"]],
             colors,
         ))
+
+    if map_images:
+        story.append(Spacer(1, 0.4 * cm))
+        story.append(Paragraph("Maps", styles["Heading2"]))
+        for caption, img_path in map_images.items():
+            if not Path(img_path).exists():
+                continue
+            story.append(Paragraph(caption, styles["Heading3"]))
+            img = Image(str(img_path))
+            # Scale to a max width of ~16 cm, preserving aspect ratio.
+            max_w = 16 * cm
+            if img.drawWidth > max_w:
+                scale = max_w / img.drawWidth
+                img.drawWidth *= scale
+                img.drawHeight *= scale
+            story.append(img)
+            story.append(Spacer(1, 0.2 * cm))
 
     doc.build(story)
     return p

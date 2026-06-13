@@ -41,15 +41,16 @@ def load_base_layer(path: str | Path) -> dict:
 
 def main() -> None:
     try:
-        import pydeck as pdk
         import streamlit as st
+        import streamlit.components.v1 as components
     except ImportError:
         sys.stderr.write(
-            "Streamlit/pydeck not installed. Install the dashboard extra:\n"
+            "Streamlit not installed. Install the dashboard extra:\n"
             "  pip install -e '.[dashboard]'\n"
         )
         raise SystemExit(1)
 
+    from dashboard.map_export import build_map
     from scenarios.interventions import list_catalogue
     from scenarios.regimes import load_regimes
 
@@ -72,28 +73,23 @@ def main() -> None:
         intervention_key = labels[intervention_label]
         run = st.button("Run scenario", type="primary")
 
-    def deck(features: list[dict], color_prop: str | None) -> "pdk.Deck":
-        layer = pdk.Layer(
-            "GeoJsonLayer",
-            {"type": "FeatureCollection", "features": features},
-            get_line_color="properties.color" if color_prop else [30, 80, 200],
-            line_width_min_pixels=1.5,
-            pickable=True,
+    center = ((cfg.bbox.min_lat + cfg.bbox.max_lat) / 2,
+              (cfg.bbox.min_lon + cfg.bbox.max_lon) / 2)
+
+    def folium_map(features: list[dict], value_prop: str, title: str):
+        fmap = build_map(
+            features, value_prop=value_prop, center=center, title=title,
+            tooltip_fields=("name", "rank", value_prop),
         )
-        return pdk.Deck(
-            layers=[layer],
-            map_style=None,
-            initial_view_state=pdk.ViewState(
-                latitude=(cfg.bbox.min_lat + cfg.bbox.max_lat) / 2,
-                longitude=(cfg.bbox.min_lon + cfg.bbox.max_lon) / 2,
-                zoom=13,
-            ),
-        )
+        components.html(fmap._repr_html_(), height=520)
 
     col_before, col_after = st.columns(2)
     with col_before:
         st.subheader("Before (baseline criticality)")
-        st.pydeck_chart(deck(base.get("features", []), None))
+        if base.get("features"):
+            folium_map(base["features"], "centrality", f"{cfg.name} — criticality")
+        else:
+            st.info("No base layer found. Run Phase 0 to generate one.")
     with col_after:
         st.subheader("After (intervention + diversion)")
         st.info("Run a scenario to compute the diversion overlay (needs SUMO).")

@@ -56,3 +56,23 @@ def test_export_pdf_writes_a_pdf(tmp_path):
     assert out.exists()
     # A valid PDF starts with the %PDF magic bytes.
     assert out.read_bytes()[:4] == b"%PDF"
+
+
+def test_export_pdf_embeds_map_images(tmp_path):
+    # A 1x1 PNG so reportlab has a real image to embed; missing files are skipped.
+    import base64
+
+    png = base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+    )
+    img = tmp_path / "before.png"
+    img.write_bytes(png)
+    payload = build_kpi_payload(
+        town="Casamassima", regime="am_peak", intervention="closure",
+        kpis={"mean_tti": 1.1}, diversion={"net_change": -100.0},
+    )
+    out = export_pdf(
+        payload, tmp_path / "report_maps.pdf",
+        map_images={"Before (LOS)": img, "Missing": tmp_path / "nope.png"},
+    )
+    assert out.exists() and out.read_bytes()[:4] == b"%PDF"
