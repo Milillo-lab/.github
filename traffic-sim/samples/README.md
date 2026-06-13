@@ -35,6 +35,25 @@ SUMO run produces flows — just point it at that layer and `--value los`/`delta
 The `graph.graphml` cache is **not** committed (gitignored — it's a
 re-downloadable derived artifact).
 
+## `illustrative_scenario/` — before/after + diversion dashboard (Phase 4–5)
+
+> ⚠️ **ILLUSTRATIVE — the flows are synthetic, NOT SUMO simulation output.**
+> This container has no SUMO install, so these maps exist only to show the
+> *visual* the dashboard produces. The street network and geometry are real
+> Casamassima; the traffic numbers are made up from the Phase 0 centrality
+> (more-central edges carry more traffic), and the intervention is a stylised
+> centro-storico ZTL that zeroes core flow and pushes a share onto a ring.
+
+| File | What |
+|------|------|
+| `los_before.html` / `.png` | Baseline level-of-service (A–F) per edge. |
+| `los_after.html` / `.png` | LOS after a centro-storico ZTL — core free-flowing, congestion shifted to the ring. |
+| `diversion_map.html` / `.png` | The **traffic-diversion map** — red = streets that gained displaced traffic, green = relieved, grey = unchanged. This is the tool's core output. |
+
+Regenerate: `python -m dashboard.illustrative_demo`. For **real** results, run the
+calibrated SUMO pipeline (Phases 1–4); the parsed flows feed the *same*
+`dashboard.reporting` + `dashboard.map_export` functions used here.
+
 ## `report_template.pdf` — council report layout (Phase 5)
 
 A one-page PDF in the format `dashboard.reporting.export_pdf` produces for a

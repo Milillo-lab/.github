@@ -76,6 +76,7 @@ def diversion_layer(
     """
     deltas = {d.edge: d.delta for d in diversion.deltas}
     max_abs = max((abs(v) for v in deltas.values()), default=1.0) or 1.0
+    eps = max_abs * 0.01  # treat sub-1% changes as unchanged (neutral)
     out = []
     for feat in _load_features(base_geojson):
         eid = feat.get("properties", {}).get(id_prop)
@@ -83,7 +84,12 @@ def diversion_layer(
         if eid in deltas:
             d = deltas[eid]
             feat["properties"]["delta"] = d
-            feat["properties"]["color"] = "#d73027" if d > 0 else "#1a9850"
+            if d > eps:
+                feat["properties"]["color"] = "#d73027"   # gained traffic
+            elif d < -eps:
+                feat["properties"]["color"] = "#1a9850"   # relieved
+            else:
+                feat["properties"]["color"] = "#cccccc"   # unchanged
             feat["properties"]["intensity"] = abs(d) / max_abs
         out.append(feat)
     return out

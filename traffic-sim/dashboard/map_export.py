@@ -59,7 +59,7 @@ def colorize(
     vals = [
         f["properties"][value_prop]
         for f in features
-        if value_prop in f.get("properties", {})
+        if isinstance(f.get("properties", {}).get(value_prop), (int, float))
     ]
     vmin = min(vals) if vals else 0.0
     vmax = max(vals) if vals else 1.0
@@ -82,8 +82,16 @@ def build_map(
     zoom: int = 14,
     title: str = "Traffic model output",
     tooltip_fields: Sequence[str] = ("name", "rank", "centrality"),
+    continuous_legend: bool = True,
+    legend_html: str | None = None,
 ):
-    """Build a folium Map of the edge layer coloured by ``value_prop``."""
+    """Build a folium Map of the edge layer coloured by ``value_prop``.
+
+    ``continuous_legend`` adds a blue→yellow colour-bar for a numeric layer (the
+    default, used by the criticality map). For categorical / diverging layers
+    (LOS grades, signed diversion deltas) the features carry their own colours;
+    pass ``continuous_legend=False`` and an HTML ``legend_html`` instead.
+    """
     import folium
     from branca.colormap import LinearColormap
 
@@ -105,11 +113,14 @@ def build_map(
         ),
     ).add_to(fmap)
 
-    colormap = LinearColormap(
-        [color_ramp(i / 4) for i in range(5)], vmin=vmin, vmax=vmax,
-        caption=value_prop,
-    )
-    colormap.add_to(fmap)
+    if continuous_legend:
+        colormap = LinearColormap(
+            [color_ramp(i / 4) for i in range(5)], vmin=vmin, vmax=vmax,
+            caption=value_prop,
+        )
+        colormap.add_to(fmap)
+    elif legend_html:
+        fmap.get_root().html.add_child(folium.Element(legend_html))
     folium.LayerControl().add_to(fmap)
 
     title_html = (
@@ -134,6 +145,8 @@ def export_html(
     center: tuple[float, float] | None = None,
     title: str = "Traffic model output",
     tooltip_fields: Sequence[str] = ("name", "rank", "centrality"),
+    continuous_legend: bool = True,
+    legend_html: str | None = None,
 ) -> Path:
     """Render a GeoJSON edge file to a standalone interactive HTML map."""
     data = json.loads(Path(geojson_path).read_text(encoding="utf-8"))
@@ -142,7 +155,8 @@ def export_html(
         center = _features_centroid(features)
     fmap = build_map(
         features, value_prop=value_prop, center=center, title=title,
-        tooltip_fields=tooltip_fields,
+        tooltip_fields=tooltip_fields, continuous_legend=continuous_legend,
+        legend_html=legend_html,
     )
     out = Path(out_html)
     out.parent.mkdir(parents=True, exist_ok=True)

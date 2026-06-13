@@ -30,6 +30,9 @@ runs/**
 *.graphml
 cache/
 
+# Regenerable intermediate GeoJSON for the illustrative demo (HTML embeds it)
+samples/illustrative_scenario/*.geojson
+
 # OS / editor
 .DS_Store
 .idea/
