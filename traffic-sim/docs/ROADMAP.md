@@ -1,73 +1,75 @@
 # Build roadmap — phase → repository state
 
-How each phase of [`DESIGN.md` §13](DESIGN.md) maps to what exists in this repo.
-**Runnable** = pure-Python, works without SUMO, unit-tested here.
-**Scaffolded** = clean interface + orchestration that shells out to SUMO tools
-the analyst installs locally (raises a clear, actionable error until wired).
+How each phase of [`DESIGN.md` §13](DESIGN.md) maps to the code.
+**Runnable** = pure-Python, works without SUMO, unit-tested here (63 tests).
+**SUMO seam** = shells out to SUMO/netconvert on the analyst's machine through a
+single injectable interface, so the orchestration *around* it is tested with
+fakes and the real call is one wired step away.
 
 ---
 
-## Phase 0 — Network + free insight
+## Phase 0 — Network + free insight ✅
 
 | Item | Where | State |
 |------|-------|-------|
-| OSM → SUMO import (`netconvert`) | `network/importer.py` | Scaffolded (builds + runs the `netconvert` command from config) |
+| OSM → SUMO import (`netconvert`) | `network/importer.py` | SUMO seam (builds + runs the command from config) |
 | netedit cleaning workflow + checklist | `docs/CLEANING_CHECKLIST.md` | Documented |
-| Betweenness-centrality criticality map | `network/centrality.py` | **Runnable** (numeric core tested; CLI + GeoJSON/CSV export) |
+| Betweenness-centrality criticality | `network/centrality.py` | **Runnable** — numeric core tested; CLI; CSV/GeoJSON; GraphML cache; sumolib loader for the cleaned net |
+| Static criticality map | `network/plot.py` | **Runnable** (osmnx/matplotlib) |
+| **Real Casamassima artifact** | `samples/casamassima_phase0/` | 1,552 edges ranked from a live OSM run + map PNG |
 
-Deliverable: critical-road map with zero demand modelling.
-Run: `python -m network.centrality --config config/casamassima.yaml --out runs/phase0/`
-(needs the `geo` extra for the live OSM download; the ranking core itself needs
-only networkx).
-
-## Phase 1 — Baseline + loose calibration (whole comune, cars)
+## Phase 1 — Baseline + loose calibration (cars) ✅ (SUMO seam)
 
 | Item | Where | State |
 |------|-------|-------|
-| OD demand (ISTAT/PUMS via `od2trips`) | `demand/od.py` | Scaffolded |
-| Activity-based demand (SAGA) | `demand/activity.py` | Scaffolded |
-| Counts-anchored demand (`routeSampler`) | `demand/counts.py` | Scaffolded |
+| OD / activity / counts / random demand | `demand/` | SUMO seam, one interface |
+| Temporal demand profiles | `demand/profiles.py` | **Runnable** (tested) |
+| SUMO run wrapper (libsumo→TraCI→CLI) + `.sumocfg` | `common/sumorun.py` | **Runnable** writer; seam for the run |
+| Output parsers (flows, tripinfo, summary) | `metrics/sumo_outputs.py` | **Runnable** (tested) |
 | GEH / goodness-of-fit | `calibration/gof.py` | **Runnable** (tested) |
-| Coarse scaling + SPSA optimizer | `calibration/loop.py` | **Runnable** optimizer (tested); SUMO objective is the analyst's wiring |
+| Coarse sweep + SPSA optimizer | `calibration/loop.py` | **Runnable** (tested) |
+| Calibration objective (regen→run→read→GEH) | `calibration/objective.py` | **Runnable** with fakes; SPSA recovers the true scale (tested) |
 | Run audit log | `common/runlog.py` | **Runnable** (tested) |
 
-Deliverable: calibrated car baseline + strategic ranking.
+## Phase 2 — Hotspot tightening ✅ (targets runnable)
 
-## Phase 2 — Hotspot tightening
+Tight-tier GEH<5, travel-time-within-15% (`gof.travel_time_within_tolerance`),
+worst-link focus (`gof.worst_links`), and the tight objective tier
+(`objective.FlowGofObjective(tier="tight")`). Criteria in
+`docs/CALIBRATION_CRITERIA.md`; hotspot list in the town config.
 
-Tight calibration at the 3–5 intersections (queues, signal timing, GEH < 5).
-Targets in `calibration/gof.py` (`travel_time_within_tolerance`, `worst_links`)
-and `docs/CALIBRATION_CRITERIA.md`. Hotspot list lives in the town config.
+## Phase 3 — Multimodal layer ✅ (config + walkability runnable)
 
-## Phase 3 — Multimodal layer
+Mode set is config-driven and validated (`common/config.py`); demand adapters
+take the active modes. Walkable-reach accessibility KPI is **runnable**
+(`metrics/walkability.py`). Pedestrian space/delay reads the SUMO pedestrian
+output via the same parsers.
 
-Mode set is config-driven (`modes:` in the town YAML; validated in
-`common/config.py`). Pedestrian accessibility KPI is **runnable**
-(`metrics/walkability.py`). Demand adapters take the active mode set; SAGA is the
-multimodal generator. Stage: cars → pedestrians → bikes → buses.
-
-## Phase 4 — Scenario + intervention engine
-
-| Item | Where | State |
-|------|-------|-------|
-| Temporal regimes | `scenarios/regimes.py` | **Runnable** (resolved from config) |
-| Locked intervention catalogue | `scenarios/interventions/` | Registry + validation **runnable**; transforms scaffolded |
-| Diversion reporting | `metrics/diversion.py` | **Runnable** (tested) |
-
-All seven interventions (one-way, road diet, parking, ZTL ×3 flavours, signal,
-closure, new development) are present with validated parameters; the
-network-transform `apply()` bodies shell out to SUMO/netedit and are scaffolded.
-
-## Phase 5 — Planner dashboard + reporting
+## Phase 4 — Scenario + intervention engine ✅
 
 | Item | Where | State |
 |------|-------|-------|
-| Streamlit app | `dashboard/app.py` | Skeleton (real config + catalogue/regime selectors) |
-| GeoJSON export | `dashboard/reporting.py` | **Runnable** |
-| Council PDF export | `dashboard/reporting.py` | Scaffolded (pick reportlab/weasyprint) |
+| Temporal regimes | `scenarios/regimes.py` | **Runnable** |
+| Overlay XML generators (rerouter / tlLogic / parkingArea) | `scenarios/interventions/overlays.py` | **Runnable** (tested) |
+| 7 interventions | `scenarios/interventions/*.py` | **Runnable** — emit real overlay/patch XML (tested) |
+| Scenario runner + diversion | `scenarios/run.py` | **Runnable** end-to-end with fakes (tested) |
+| Diversion map | `metrics/diversion.py` | **Runnable** (tested) |
 
-## Phase 6 — Generalize
+Interventions follow the chosen design: **additional-file overlays** on the
+immutable calibrated net (closure, ZTL ×3, parking, signal-retime); **netconvert
+patches** for geometry changes (one-way, road diet, signal-add, new development).
 
-Config-driven town instantiation is complete: `common/config.py` +
-`config/<town>.yaml`. A new town = a new YAML + its data. Re-import /
-re-calibration pipeline documented in `docs/MAINTENANCE.md`.
+## Phase 5 — Planner dashboard + reporting ✅ (export runnable)
+
+| Item | Where | State |
+|------|-------|-------|
+| Streamlit app + pydeck maps | `dashboard/app.py` | App skeleton; data-prep helpers importable |
+| GeoJSON map layers (LOS / diversion colouring) | `dashboard/reporting.py` | **Runnable** (tested) |
+| Council PDF export | `dashboard/reporting.py` | **Runnable** (reportlab; tested) — sample in `samples/` |
+
+## Phase 6 — Generalize ✅
+
+Config-driven towns complete: `common/config.py`, `config/_template.yaml`, and a
+`newtown` scaffolding CLI (`common/newtown.py`, **runnable + tested**) that
+writes a validated config and the data skeleton. Console scripts in
+`pyproject.toml`. Re-import/re-calibration runbook in `docs/MAINTENANCE.md`.

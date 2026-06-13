@@ -28,17 +28,19 @@ This is a **v0.1 scaffold**. The build is staged in phases (see
 
 | Phase | What | State in this repo |
 |------|------|--------------------|
-| **0** | Network import + free betweenness-centrality criticality map | **Runnable** (centrality core); OSM import wired to `netconvert` |
-| 1 | Baseline + loose (GEH) calibration, cars | GEH/GOF metrics runnable; demand + calibration loop scaffolded |
-| 2 | Hotspot tightening | Scaffolded |
-| 3 | Multimodal (pedestrians, bikes, buses) | Scaffolded |
-| 4 | Scenario + intervention engine | Catalogue interfaces scaffolded |
-| 5 | Planner dashboard + reporting | Streamlit skeleton |
-| 6 | Generalize (config-driven towns) | Config layer complete |
+| **0** | Network import + free betweenness-centrality criticality map | **Runnable** + **real Casamassima artifact** ([`samples/`](samples/)); OSM import wired to `netconvert` |
+| **1** | Baseline + loose (GEH) calibration, cars | GEH/GOF, SPSA optimizer, calibration objective, demand profiles + SUMO output parsers all runnable; demand adapters shell out to SUMO |
+| **2** | Hotspot tightening | Tight-tier targets + travel-time/queue checks runnable |
+| **3** | Multimodal (pedestrians, bikes, buses) | Config-driven modes; walkable-reach KPI runnable |
+| **4** | Scenario + intervention engine | **Runnable**: all 7 interventions emit real overlay/patch XML; ScenarioRunner computes diversion |
+| **5** | Planner dashboard + reporting | Streamlit app + pydeck maps; **GeoJSON layers + PDF export runnable** (sample PDF in `samples/`) |
+| **6** | Generalize (config-driven towns) | **Runnable**: config layer + `newtown` scaffolding CLI |
 
-"Runnable" = pure-Python, works here and is unit-tested. "Scaffolded" = clean
-interfaces and orchestration that shell out to [Eclipse SUMO](https://sumo.dlr.de/docs/)
-tools the analyst installs locally.
+"Runnable" = pure-Python, works here and is unit-tested (**63 tests**).
+SUMO-dependent steps (the actual microsimulation, `netconvert`, demand tools)
+shell out to [Eclipse SUMO](https://sumo.dlr.de/docs/) on the analyst's machine
+via a single injectable seam, so the orchestration around them is tested here
+with fakes.
 
 ---
 

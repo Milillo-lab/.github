@@ -22,6 +22,14 @@ python -m network.centrality --config config/casamassima.yaml \
 The `graph.graphml` cache is **not** committed (gitignored — it's a
 re-downloadable derived artifact).
 
+## `report_template.pdf` — council report layout (Phase 5)
+
+A one-page PDF in the format `dashboard.reporting.export_pdf` produces for a
+scenario: headline KPIs, the traffic-diversion summary, and the top streets
+gaining / relieved. **Values are illustrative placeholders, not calibrated
+results** — it exists to show stakeholders the report format. Real reports are
+generated from a calibrated run.
+
 > **Note:** the config bbox is still the placeholder approximate box (a §16
 > `CONFIRM` item). The top-ranked corridors are nonetheless the real central
 > spine of Casamassima — **Piazza Plebiscito, Corso Vittorio Emanuele, Largo

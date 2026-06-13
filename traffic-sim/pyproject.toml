@@ -17,6 +17,11 @@ dependencies = [
     "networkx>=3.0",
 ]
 
+[project.scripts]
+# Analyst CLIs (see DESIGN.md §13 / docs/ROADMAP.md).
+traffic-sim-centrality = "network.centrality:main"   # Phase 0 criticality
+traffic-sim-newtown = "common.newtown:main"          # Phase 6 town scaffolding
+
 [project.optional-dependencies]
 # Geospatial + OSM analytics (Phase 0 live download, GeoJSON export).
 geo = [
