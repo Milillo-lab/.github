@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Project data + outputs (kept out of git; large / sensitive / regenerable)
+# Raw and processed inputs and versioned run outputs live on disk, not in VCS.
+data/**
+!data/README.md
+!data/**/.gitkeep
+runs/**
+!runs/.gitkeep
+!runs/README.md
+
+# SUMO / geo intermediate artifacts
+*.net.xml.gz
+*.rou.alt.xml
+*.tripinfo.xml
+*.netecheck.log
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
