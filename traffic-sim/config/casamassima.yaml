@@ -1,0 +1,103 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Town config — Casamassima (BA), Puglia, Italy.  Instance #1.
+#
+# Everything town-specific lives in this file (DESIGN.md §12). A new town =
+# drop in a new config + its data; no code changes.
+#
+# Items marked CONFIRM are §16 open items the analyst verifies during the build.
+# ─────────────────────────────────────────────────────────────────────────────
+
+town:
+  name: Casamassima
+  region: Puglia
+  province: BA
+  # CONFIRM (§16): ISTAT comune code. The brief lists "072018" as the working
+  # value; verify against the ISTAT codes-of-municipalities table before
+  # relying on it for OD-matrix lookups.
+  istat_comune_code: "072018"
+  # CONFIRM (§16): exact comune boundary. Bounding box is [min_lon, min_lat,
+  # max_lon, max_lat] in WGS84 degrees. The placeholder below is an approximate
+  # box around the centro storico; replace with the verified comune bbox (or
+  # point `osm.boundary_relation` at the OSM admin relation for an exact clip).
+  osm_bbox: [16.900, 40.935, 16.960, 40.975]
+
+osm:
+  # Optional: clip to the exact administrative boundary instead of the bbox.
+  # OSM relation id for the comune (admin_level 8). Leave null to use osm_bbox.
+  boundary_relation: null
+  # Highway classes to keep when importing. Drop footways/paths here for the
+  # car network; the pedestrian layer (Phase 3) re-imports with walk edges.
+  keep_highways:
+    - motorway
+    - trunk
+    - primary
+    - secondary
+    - tertiary
+    - unclassified
+    - residential
+    - living_street
+
+network:
+  # Path (relative to repo root) of the versioned, netedit-cleaned network that
+  # calibration and scenarios reference. Created in Phase 0.
+  clean_net: network/nets/casamassima.v1.net.xml
+  version: v1
+  # netconvert guessing/repair flags applied at import (see network/importer.py).
+  netconvert_opts:
+    geometry.remove: true
+    ramps.guess: true
+    junctions.join: true
+    tls.guess-signals: true
+    tls.discard-simple: true
+
+modes: [car, pedestrian, bicycle, bus]
+# Recommended calibration staging (DESIGN.md §7): cars first, then pedestrians,
+# then bikes + buses. Mode set is config-driven so a town can ship car-only v1.
+
+data:
+  # All paths relative to repo root. Files live under data/ (gitignored).
+  istat_od: data/casamassima/istat/matrici_pendolarismo.csv
+  pums_docs: data/casamassima/pums/            # PUMS Città Metropolitana di Bari
+  manual_counts: data/casamassima/counts/peak_hour_counts.csv
+  parking_input: data/casamassima/parking/parking_by_segment.csv
+
+# CONFIRM (§16): final list of 3–5 hotspot intersections. These drive the tight
+# calibration tier (§8) and where manual counts are collected. Use SUMO junction
+# ids (from the cleaned net) once known; OSM node ids or descriptions until then.
+hotspot_intersections:
+  - id: null
+    description: "TODO: confirm — e.g. SP240 / centro storico approach"
+  - id: null
+    description: "TODO: confirm"
+  - id: null
+    description: "TODO: confirm"
+
+# Temporal demand regimes (DESIGN.md §9A). `profile` selects the demand scaling /
+# diurnal shape; `closures` names an edge-closure set applied on top of the net.
+regimes:
+  weekday_am_peak:   { profile: am_peak,     closures: [] }
+  school_run:        { profile: school_run,  closures: [] }
+  market_day:        { profile: market,      closures: [market_square] }
+  saturday:          { profile: saturday,    closures: [] }
+  summer:            { profile: summer,      closures: [] }
+  school_year:       { profile: school_year, closures: [] }
+  festa:             { profile: festa,       closures: [festa_streets] }
+
+# Calibration targets (DESIGN.md §8). Two tiers.
+calibration:
+  loose:
+    metric: geh
+    geh_target: 10.0          # network-wide acceptance (loose tier)
+    pass_fraction: 0.85       # fraction of counted links that must pass
+  tight:
+    metric: geh
+    geh_target: 5.0           # hotspot links
+    travel_time_tolerance: 0.15   # observed-vs-simulated within ±15%
+    # queue lengths matched against field observation (qualitative gate)
+  optimizer: spsa             # spsa | evolutionary
+  max_iterations: 50
+
+# ZTL flavours under consideration (DESIGN.md §16). All three are supported by
+# the intervention engine; this just sets dashboard defaults.
+ztl:
+  default_flavour: time_windowed   # full_pedestrian | resident_delivery | time_windowed

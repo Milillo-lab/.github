@@ -1,0 +1,47 @@
+# CI for the traffic-sim project.
+#
+# NOTE on location: this lives at traffic-sim/.github/workflows/ so that when the
+# project is split into its own repo (e.g. via `git subtree split --prefix=
+# traffic-sim`), it lands at that repo's root .github/workflows/ and runs as-is.
+# While traffic-sim is a subdirectory of the Milillo-lab/.github repo it is inert
+# (GitHub only runs workflows from the repository root .github/workflows/).
+name: traffic-sim tests
+
+on:
+  push:
+    paths: ["**"]
+  pull_request:
+    paths: ["**"]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          # Pure-Python core + the libs the unit tests exercise (no SUMO/geo).
+          pip install pyyaml networkx reportlab pytest ruff
+
+      - name: Lint (non-blocking)
+        run: ruff check . || true
+
+      - name: Run tests
+        # Works whether CI runs from the repo root (subtree/dedicated repo) or
+        # from the traffic-sim/ subdir of the .github repo.
+        run: |
+          if [ -f pyproject.toml ]; then
+            pytest -q
+          else
+            cd traffic-sim && pytest -q
+          fi

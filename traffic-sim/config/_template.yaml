@@ -1,0 +1,55 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Town config TEMPLATE (DESIGN.md §12).  Copy to config/<town>.yaml and fill in.
+#
+#   python -m common.newtown "Comune Name" --istat 000000 \
+#       --bbox 16.90 40.93 16.96 40.97 --out config/<town>.yaml
+#
+# A new town = this file + its data under data/<town>/.  No code changes.
+# ─────────────────────────────────────────────────────────────────────────────
+
+town:
+  name: TOWN_NAME
+  region: REGION
+  province: XX
+  istat_comune_code: "000000"          # verify against the ISTAT codes table
+  osm_bbox: [MIN_LON, MIN_LAT, MAX_LON, MAX_LAT]   # WGS84 degrees
+
+osm:
+  boundary_relation: null              # OSM admin relation id, or null to use bbox
+  keep_highways:
+    [motorway, trunk, primary, secondary, tertiary, unclassified, residential, living_street]
+
+network:
+  clean_net: network/nets/TOWN_NAME.v1.net.xml
+  version: v1
+  netconvert_opts:
+    geometry.remove: true
+    ramps.guess: true
+    junctions.join: true
+    tls.guess-signals: true
+    tls.discard-simple: true
+
+modes: [car]                           # add pedestrian, bicycle, bus per staging
+
+data:
+  istat_od: data/TOWN_NAME/istat/matrici_pendolarismo.csv
+  pums_docs: data/TOWN_NAME/pums/
+  manual_counts: data/TOWN_NAME/counts/peak_hour_counts.csv
+  parking_input: data/TOWN_NAME/parking/parking_by_segment.csv
+
+hotspot_intersections:
+  - id: null
+    description: "TODO: confirm the 3-5 hotspot intersections"
+
+regimes:
+  weekday_am_peak: { profile: am_peak, closures: [] }
+  saturday:        { profile: saturday, closures: [] }
+
+calibration:
+  loose: { metric: geh, geh_target: 10.0, pass_fraction: 0.85 }
+  tight: { metric: geh, geh_target: 5.0, travel_time_tolerance: 0.15 }
+  optimizer: spsa
+  max_iterations: 50
+
+ztl:
+  default_flavour: time_windowed       # full_pedestrian | resident_delivery | time_windowed

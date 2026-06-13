@@ -1,0 +1,74 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "traffic-sim"
+version = "0.1.0"
+description = "Town-agnostic urban traffic decision-support simulator (SUMO-based). Instance #1: Casamassima (BA)."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "TBD" }
+authors = [{ name = "Pietro Milillo / METAL-RISE Lab" }]
+
+# Core deps that are pure-Python / always needed.
+dependencies = [
+    "pyyaml>=6.0",
+    "networkx>=3.0",
+]
+
+[project.scripts]
+# Analyst CLIs (see DESIGN.md §13 / docs/ROADMAP.md).
+traffic-sim-centrality = "network.centrality:main"   # Phase 0 criticality
+traffic-sim-newtown = "common.newtown:main"          # Phase 6 town scaffolding
+traffic-sim-map = "dashboard.map_export:main"        # interactive HTML map
+
+[project.optional-dependencies]
+# Geospatial + OSM analytics (Phase 0 live download, GeoJSON export).
+geo = [
+    "osmnx>=1.9",
+    "geopandas>=0.14",
+    "shapely>=2.0",
+    "pandas>=2.0",
+    "matplotlib>=3.7",
+]
+# Planner dashboard + reporting export.
+dashboard = [
+    "streamlit>=1.30",
+    "folium>=0.15",
+    "branca>=0.7",
+    "reportlab>=4.0",
+]
+# Calibration optimizers.
+calib = [
+    "numpy>=1.24",
+    "scipy>=1.10",
+]
+# Dev / test.
+dev = [
+    "pytest>=7.0",
+    "ruff>=0.4",
+]
+
+[tool.setuptools]
+# The project follows the design-spec directory layout (DESIGN.md §15) rather
+# than a src/ layout, so packages are discovered by name at the repo root.
+packages = [
+    "common",
+    "network",
+    "demand",
+    "calibration",
+    "scenarios",
+    "scenarios.interventions",
+    "metrics",
+    "dashboard",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
